@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: asn
+      POSTGRES_PASSWORD: asn
+      POSTGRES_DB: asn
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asn"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    environment: &env
+      DATABASE_URL: postgresql+asyncpg://asn:asn@postgres:5432/asn
+      REDIS_URL: redis://redis:6379/0
+      RUN_WORKER_IN_PROCESS: "false"
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      RERANKER_PROVIDER: ${RERANKER_PROVIDER:-local}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-change-me-admin-key}
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    restart: on-failure
+    environment:
+      <<: *env
+      CONSUMER_NAME: worker-1
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:

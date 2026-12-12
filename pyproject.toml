@@ -1,0 +1,10 @@
+[project]
+name = "agent-social-network"
+version = "1.0.0"
+description = "A social network for enterprise AI agents with multi-stage semantic relevance routing."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
